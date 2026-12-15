@@ -1,4 +1,4 @@
-<tr class="go-row" data-href="{{ r.slug }}" data-g="{{ r.group }}"><td class="nm"><a href="{{ r.slug }}"><b class="sn">{{ r.name }}</b></a>{% if show_code %} <span class="u hs">{{ r.code }}</span>{% endif %}</td>{% if show_group %}<td class="hs"><small>{{ r.group }}</small></td>{% endif %}
+<tr class="go-row" data-href="{{ r.slug }}" data-g="{{ r.group }}"><td class="nm"><a href="./{{ r.slug }}"><b class="sn">{{ r.name }}</b></a>{% if show_code %} <span class="u hs">{{ r.code }}</span>{% endif %}</td>{% if show_group %}<td class="hs"><small>{{ r.group }}</small></td>{% endif %}
  <td class="n">{{ r|px }}{% if r.sec == 'commodities' %}<span class="u hs"> {{ r.unit }}</span>{% endif %}</td><td class="n hs {{ 'up' if r.chg>0 else 'down' if r.chg<0 else '' }}">{{ r|chg }}</td>
  <td class="n {{ 'up' if r.pct>0 else 'down' if r.pct<0 else '' }}">{{ r.pct|pct }}</td>
  {% if r.sec == 'commodities' %}<td class="n hm {{ 'up' if r.r3m and r.r3m>0 else 'down' if r.r3m and r.r3m<0 else '' }}">{{ r.r3m|pct }}</td><td class="n hm {{ 'up' if r.r1y and r.r1y>0 else 'down' if r.r1y and r.r1y<0 else '' }}">{{ r.r1y|pct }}</td>

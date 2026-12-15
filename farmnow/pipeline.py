@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from .collectors import kamis, kamis_season, price_hist, kosis, naver_market, kma_warn, mafra_rss, nongsaro_list
-from .model import NewsItem, gate
+from .model import NewsItem, gate, title_only
 from .rules import tag
 from .util import now_kst, redact
 from .build import build_site
@@ -60,7 +60,7 @@ def run(build: bool = True) -> int:
     store: dict[str, dict] = {}
     for d in _read(DATA / "items.json", []):
         d["id"] = NewsItem.from_dict(d).id      # 저장된 id 대신 현재 규칙으로 다시 계산(규칙이 바뀌어도 이어짐)
-        store[d["id"]] = d
+        store[d["id"]] = title_only(d)
     prev_state = _read(DATA / "status.json", {})
     prev_status = prev_state.get("sources", {})
 

@@ -15,7 +15,7 @@ from markupsafe import Markup, escape
 from . import homeviews, statviews
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from .model import NewsItem
+from .model import NewsItem, NONCOMMERCIAL, title_only
 from .util import clean_urls, hangul_only
 from .rules import top5, tag_trend, overnight_summary, warning_kinds
 
@@ -29,8 +29,8 @@ CATEGORIES = [("all", "전체"), ("weather", "특보"), ("price", "가격"), ("l
               ("subsidy_notice", "공고"), ("org_release", "보도·설명"), ("pest", "병해충"), ("tech_research", "기술")]
 TAB_OF = {"stats": "org_release"}          # 탭이 따로 없는 카테고리가 속할 탭
 RELEASE_CATS = ("org_release", "stats", "legislation", "subsidy_notice", "tech_research")
-LICENSE_LABEL = {"kogl1": "공공누리 1유형", "kogl2": "공공누리 2유형", "kogl3": "공공누리 3유형",
-                 "kogl4": "공공누리 4유형", "no_limit": "제한 없음", "quote": "시세 인용", "unknown": "확인 중"}
+LICENSE_LABEL = {"kogl1": "공공누리 1유형", "kogl2": "공공누리 2유형 · 상업 이용 금지", "kogl3": "공공누리 3유형",
+                 "kogl4": "공공누리 4유형 · 상업 이용 금지", "no_limit": "제한 없음", "quote": "시세 인용", "unknown": "확인 중"}
 TICKER_DEFAULT = {"day": None, "fixed": [], "surges": [], "surge_count": 0, "threshold": 10, "top10": [],
                   "top10_retail": [], "top10_whole": [], "rows_count": 0, "default_idx": 0, "all": []}
 
@@ -557,7 +557,7 @@ def write_seo_files(site: Path, base_url: str) -> int:
 
 def build_site(cfg: dict, records: list[dict], status: dict, now: datetime, warn: dict | None = None) -> None:
     known_ids = {s["id"] for s in cfg["sources"]}
-    items = [NewsItem.from_dict(d) for d in records if d.get("source_id") in known_ids]   # 설정에서 빠진 신호원의 옛 항목은 제외
+    items = [NewsItem.from_dict(title_only(dict(d))) for d in records if d.get("source_id") in known_ids]   # 설정에서 빠진 신호원의 옛 항목은 제외
     if warn and warn.get("stale"):       # 현황을 갱신하지 못했으면 옛 발효 목록을 현재 상태처럼 보여 주지 않는다
         warn = None
     # 같은 날 안에서는 분 단위 시각이 있는 항목을 먼저, 날짜만 있는 문서를 뒤에
@@ -694,7 +694,11 @@ def build_site(cfg: dict, records: list[dict], status: dict, now: datetime, warn
     (SITE / "data").mkdir(exist_ok=True)
     for name in ("items.json", "status.json", "tickers.json", "stocks.json", "stats.json"):
         p = DATA / name
-        if p.exists():
+        if p.exists() and name == "items.json":     # 공개 사본에도 상업 이용 금지 글은 제목·링크만
+            recs = json.loads(p.read_text(encoding="utf-8"))
+            (SITE / "data" / name).write_text(json.dumps([title_only(dict(d)) for d in recs] if isinstance(recs, list) else recs,
+                                                         ensure_ascii=False), encoding="utf-8")
+        elif p.exists():
             shutil.copy(p, SITE / "data" / name)
     hp, hk = DATA / "price_hist.json", set(tickers.get("hist_keys") or [])   # 가격 흐름: 품목별 주 평균(최근 3년)
     if hp.exists() and hk:

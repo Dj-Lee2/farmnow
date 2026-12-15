@@ -380,3 +380,17 @@ def test_market_detail_parse_and_enrich(monkeypatch, tmp_path):
     r = st["sections"]["kr_stocks"][0]
     assert r["slug"] == "s-054050.html" and r["cap"] == "1,189억" and r["per"] == "9.17배"
     assert (r["hi52"], r["lo52"], r["pos52"]) == (8980.0, 6400.0, 40) and r["r1y"] == round((7420 - 8800) / 8800 * 100, 2)
+
+
+def test_noncommercial_license_title_and_link_only():
+    from farmnow.model import title_only
+    for lic in ("kogl2", "kogl4"):
+        it = _item(license=lic, body="본문 발췌", body_mode="excerpt")
+        assert gate(it)[0]
+        assert it.body == "" and it.body_mode == "title_only" and "noncommercial_title_only" in it.quality_flags
+        it = _item(license=lic, body="자동 문장", body_mode="template", generator="template")
+        gate(it)
+        assert it.body == ""
+    d = title_only({"license": "kogl2", "body": "옛 발췌", "body_mode": "excerpt", "headline": "제목", "url": "https://x"})
+    assert d["body"] == "" and d["body_mode"] == "title_only" and d["headline"] == "제목" and d["url"]
+    assert title_only({"license": "kogl1", "body": "발췌", "body_mode": "excerpt"})["body"] == "발췌"

@@ -9,6 +9,7 @@
    <h1><span class="lb {{ it.severity }}">{{ it.label }}</span>{{ it.headline }}</h1>
    <div class="src">{{ it.org }} · <time datetime="{{ it.event_time.isoformat() }}">{{ it.event_time.strftime('%Y.%m.%d %H:%M') if it.time_precision=='minute' else it.event_time.strftime('%Y.%m.%d') ~ (' 조사' if it.time_source == 'survey' else ' 등록') }}</time>{% if it.extra.no %} · {{ it.extra.no }}{% endif %}{% if it.expires_at %} · {{ it.expires_at.strftime('%m.%d') }}까지{% endif %}{% if it.license != 'unknown' %} · <span class="badge">{{ license_label.get(it.license, it.license) }}</span>{% endif %}</div>
    {% if it.body %}<p class="lead">{{ it.body }}</p>{% endif %}
+   {% if it.license in ('kogl2', 'kogl4') %}<p class="st nc-note">이 글은 {{ license_label.get(it.license) }} 조건이라 제목과 링크만 싣습니다. 내용은 원문에서 보세요.</p>{% endif %}
    {% include "_tags.html" %}
    <p><a class="btn-blue" href="https://{{ (it.url)|hp }}" target="_blank" rel="noopener">원문 보기 ↗</a>{% if it.extra.market_key %} <a class="btn-line" href="market.html?pick={{ it.extra.market_key }}" style="margin-left:8px">시세표에서 보기</a>{% endif %}</p>
   </article>

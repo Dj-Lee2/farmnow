@@ -9,7 +9,15 @@ from datetime import datetime
 # 자체 생성 문장(template)에만 적용하는 금칙어. 원문 인용(title_only·excerpt)에는 적용하지 않는다.
 BANNED = ["사야", "팔아", "폭등", "대박", "전망", "유리", "불리", "급등 예상", "목표가"]
 PII_RE = re.compile(r"(?<![\d-])0\d{1,2}[-.)\s]?\d{3,4}[-.\s]?\d{4}(?![\d-])|[\w.+-]+@[\w-]+\.[\w.-]+")
-OPEN_LICENSES = ("kogl1", "kogl2", "no_limit")   # 인용·발췌가 허용되는 라이선스
+OPEN_LICENSES = ("kogl1", "no_limit")            # 인용·발췌가 허용되는 라이선스
+NONCOMMERCIAL = ("kogl2", "kogl4")               # 공공누리 2·4유형: 상업적 이용 금지 → 제목·링크만 싣는다
+
+
+def title_only(d: dict) -> dict:
+    """상업적 이용 금지(공공누리 2·4유형) 글은 본문 발췌·생성 문장 없이 제목·링크만 남긴다(저장된 옛 항목에도 적용)."""
+    if d.get("license") in NONCOMMERCIAL and (d.get("body") or d.get("body_mode") != "title_only"):
+        d["body"], d["body_mode"] = "", "title_only"
+    return d
 
 
 @dataclass
@@ -74,7 +82,10 @@ def gate(item: NewsItem) -> tuple[bool, str]:
     if PII_RE.search(item.headline):
         return False, "pii_in_headline"
     if item.body:
-        if item.generator != "template" and item.license not in OPEN_LICENSES:
+        if item.license in NONCOMMERCIAL:
+            item.body, item.body_mode = "", "title_only"
+            item.quality_flags.append("noncommercial_title_only")
+        elif item.generator != "template" and item.license not in OPEN_LICENSES:
             item.body, item.body_mode = "", "title_only"
             item.quality_flags.append("license_downgraded")
         elif PII_RE.search(item.body):

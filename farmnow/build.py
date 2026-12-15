@@ -533,6 +533,28 @@ def stats_today(kstat: dict) -> dict | None:
     return {"key": k, "s": s, "p": p, "rank": rank, "long": long_p}
 
 
+def write_seo_files(site: Path, base_url: str) -> int:
+    """검색엔진용 robots.txt·sitemap.xml. 사이트에 있는 쪽 중 검색 제외(noindex·옛 주소 넘김)와 404를 뺀 것만.
+    주소는 Caddy와 같은 .html 없는 모양(index → /). 돌려주는 값은 사이트맵 주소 수."""
+    if not base_url:
+        return 0
+    urls = []
+    for p in sorted(site.glob("*.html")):
+        if p.name == "404.html":
+            continue
+        head = p.read_text(encoding="utf-8", errors="replace")[:6000]
+        if re.search(r'<meta name="robots" content="[^"]*noindex', head) or 'http-equiv="refresh"' in head:
+            continue
+        urls.append(base_url + "/" + ("" if p.stem == "index" else p.stem))
+    urls.sort(key=lambda u: (u.count("-"), u))   # 메뉴 쪽 먼저
+    body = "".join(f"<url><loc>{escape(u)}</loc></url>" for u in urls)
+    (site / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        + body + "</urlset>\n", encoding="utf-8")
+    (site / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {base_url}/sitemap.xml\n", encoding="utf-8")
+    return len(urls)
+
+
 def build_site(cfg: dict, records: list[dict], status: dict, now: datetime, warn: dict | None = None) -> None:
     known_ids = {s["id"] for s in cfg["sources"]}
     items = [NewsItem.from_dict(d) for d in records if d.get("source_id") in known_ids]   # 설정에서 빠진 신호원의 옛 항목은 제외
@@ -684,4 +706,5 @@ def build_site(cfg: dict, records: list[dict], status: dict, now: datetime, warn
         for k in hk:
             if k in series and re.fullmatch(r"[0-9a-f]{8}", k):
                 (hd / f"{k}.json").write_text(json.dumps({"w": weekly(series[k]["d"], since)}, separators=(",", ":")), encoding="utf-8")
-    print(f"built {len(NAV)} pages + {len(items)} item pages")
+    n_sm = write_seo_files(SITE, base_url)
+    print(f"built {len(NAV)} pages + {len(items)} item pages · sitemap {n_sm}")

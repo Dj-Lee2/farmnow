@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from .collectors import kamis, kamis_season, price_hist, kosis, naver_market, kma_warn, mafra_rss, nongsaro_list
+from .collectors import kamis, kamis_season, price_hist, kosis, open_market, kma_warn, mafra_rss, nongsaro_list
 from .model import NewsItem, gate, title_only
 from .rules import tag
 from .util import now_kst, redact
@@ -95,8 +95,8 @@ def run(build: bool = True) -> int:
                         print(redact(f"[warn] kamis_season: {type(e).__name__}: {e}")[:160], file=sys.stderr)
             elif src["adapter"] == "nongsaro_list":
                 got = nongsaro_list.collect(src)
-            elif src["adapter"] == "naver_market":
-                got, stocks = naver_market.collect(src)
+            elif src["adapter"] in ("wb_cmo", "ecb_fx"):     # 국제 시세: 한 부분씩 받아 이전 값과 합친다
+                got, stocks = open_market.collect(src, now, stocks or _read(DATA / "stocks.json", {}))
             elif src["adapter"] == "kosis":
                 got, stats = kosis.collect(src, DATA)
             elif src["adapter"] == "kma_warn":

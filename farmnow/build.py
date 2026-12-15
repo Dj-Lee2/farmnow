@@ -23,14 +23,14 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 DATA = ROOT / "data"
 WEEKDAY = "월화수목금토일"
-NAV = [("index.html", "홈"), ("news.html", "소식"), ("market.html", "시세"), ("stocks.html", "국제·증시"),
+NAV = [("index.html", "홈"), ("news.html", "소식"), ("market.html", "시세"), ("stocks.html", "국제 시세"),
        ("stats.html", "통계"), ("about.html", "정보")]
 CATEGORIES = [("all", "전체"), ("weather", "특보"), ("price", "가격"), ("legislation", "정책·법령"),
               ("subsidy_notice", "공고"), ("org_release", "보도·설명"), ("pest", "병해충"), ("tech_research", "기술")]
 TAB_OF = {"stats": "org_release"}          # 탭이 따로 없는 카테고리가 속할 탭
 RELEASE_CATS = ("org_release", "stats", "legislation", "subsidy_notice", "tech_research")
 LICENSE_LABEL = {"kogl1": "공공누리 1유형", "kogl2": "공공누리 2유형 · 상업 이용 금지", "kogl3": "공공누리 3유형",
-                 "kogl4": "공공누리 4유형 · 상업 이용 금지", "no_limit": "제한 없음", "quote": "시세 인용", "unknown": "확인 중"}
+                 "kogl4": "공공누리 4유형 · 상업 이용 금지", "cc_by": "CC BY 4.0(출처 표시)", "cite": "출처 표시", "no_limit": "제한 없음", "quote": "시세 인용", "unknown": "확인 중"}
 TICKER_DEFAULT = {"day": None, "fixed": [], "surges": [], "surge_count": 0, "threshold": 10, "top10": [],
                   "top10_retail": [], "top10_whole": [], "rows_count": 0, "default_idx": 0, "all": []}
 
@@ -250,8 +250,9 @@ def _numtxt(v):
 
 
 def enrich_market(stocks: dict, now: datetime) -> dict:
-    """목록 시세에 상세 캐시(data/market/*.json)를 붙이고, 상세 페이지용 파생값을 계산한다."""
-    from .collectors.naver_market import safe
+    """목록 시세에 상세 캐시(data/market/*.json)를 붙이고, 상세 페이지용 파생값을 계산한다.
+    월평균 자료(세계은행)는 5년 기록을 그리고, 범위·등락은 달 단위(12개월 범위, 전월·3개월·1년 전 대비)로."""
+    from .collectors.open_market import safe
     det_dir = DATA / "market"
     for sec, rows in (stocks.get("sections") or {}).items():
         for r in rows:
@@ -259,24 +260,25 @@ def enrich_market(stocks: dict, now: datetime) -> dict:
             r["slug"] = "s-" + safe(r["code"]) + ".html"
             p = det_dir / f"{safe(r['code'])}.json"
             d = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
-            if d.get("cur"):
-                r["cur"] = d["cur"]
-            info = {i["k"]: i["v"] for i in d.get("infos") or []}
-            cut = (now - timedelta(days=366)).date().isoformat()
+            if d.get("src") != "wb":           # 예전 출처로 만든 캐시는 쓰지 않는다
+                d = {}
+            monthly = bool(r.get("monthly") or d.get("monthly"))
+            cut = (now - timedelta(days=(5 * 366 + 31) if monthly else 366)).date().isoformat()
             hist = [h for h in d.get("hist") or [] if h["d"] >= cut and h.get("c")]
-            closes = [h["c"] for h in hist]
-            hi = _numtxt(info.get("52주 최고")) or (max(closes) if closes else None)
-            lo = _numtxt(info.get("52주 최저")) or (min(closes) if closes else None)
+            rng = hist[-12:] if monthly else hist
+            closes = [h["c"] for h in rng]
+            hi, lo = (max(closes), min(closes)) if closes else (None, None)
             def ago(days):
                 c = (now - timedelta(days=days)).date().isoformat()
                 old = [h for h in hist if h["d"] <= c]
                 return round((r["price"] - old[-1]["c"]) / old[-1]["c"] * 100, 2) if old and old[-1]["c"] else None
-            r.update(info=info, hist=hist, hi52=hi, lo52=lo,
+            r.update(info={}, hist=hist, hi52=hi, lo52=lo, monthly=monthly,
                      pos52=(round((r["price"] - lo) / (hi - lo) * 100) if hi and lo and hi > lo else None),
-                     cap=info.get("시총") or ((d.get("etf") or {}).get("marketValue")), per=info.get("PER"),
-                     vol_txt=info.get("거래량"), r1m=ago(30), r3m=ago(91), r1y=ago(365),
-                     market=d.get("market"), month=d.get("month"), url=d.get("url"), trend=d.get("trend") or [],
-                     news=d.get("news") or [], summary=d.get("summary"), target=d.get("target"),
+                     cap=None, per=None, vol_txt=None,
+                     r1m=r["r1m"] if "r1m" in r else ago(30), r3m=r["r3m"] if "r3m" in r else ago(91),
+                     r1y=r["r1y"] if "r1y" in r else ago(365),
+                     market=d.get("market"), month=None, url=d.get("url"), src_name=d.get("src_name"), trend=[],
+                     news=[], summary=None, target=None,
                      unit=r.get("unit") or d.get("unit") or CUR_UNIT.get(r.get("cur"), ""))
     return stocks
 
@@ -572,12 +574,12 @@ def build_site(cfg: dict, records: list[dict], status: dict, now: datetime, warn
     spth = DATA / "stocks.json"
     if spth.exists():
         stocks = json.loads(spth.read_text(encoding="utf-8"))
+        if stocks.get("src") != "open":          # 예전 출처(네이버 증권)로 만든 파일은 쓰지 않는다
+            stocks = {}
     if stocks:
         stocks = enrich_market(stocks, now)
-        st_ok = status.get("naver_market", {"ok": True})
-        stocks["stale"] = not st_ok.get("ok", True)
-        sec = stocks.get("sections", {})
-        stocks["movers"] = sorted(sec.get("kr_stocks", []) + sec.get("world_stocks", []), key=lambda r: -abs(r["pct"]))
+        stocks["stale"] = not status.get("wb_cmo", {"ok": True}).get("ok", True)
+        stocks["fx_stale"] = not status.get("ecb_fx", {"ok": True}).get("ok", True)
     pstat = price_stats(tickers)
     stp = DATA / "stats.json"
     kraw = json.loads(stp.read_text(encoding="utf-8")) if stp.exists() else {}

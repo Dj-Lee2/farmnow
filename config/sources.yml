@@ -15638,107 +15638,41 @@ sources:
       - {id: dgz_jj_ft, title: "시도별 젖소 농장 수 제주", tbl: DT_1EO241, se: Q, periods: 12, itm: "^농장수$", want: ["^제주", "^합계$"], unit: 농장, survey: 가축동향조사}
       - {id: dgz_jj_ht, title: "시도별 젖소 마릿수(규모별 표) 제주", tbl: DT_1EO241, se: Q, periods: 12, itm: "^마(?:리|릿)수$", want: ["^제주", "^합계$"], unit: 마리, survey: 가축동향조사}
       - {id: dgz_jj_h3, title: "시도별 젖소 100두 이상 농장 마릿수 제주", tbl: DT_1EO241, se: Q, periods: 12, itm: "^마(?:리|릿)수$", want: ["^제주", "^100 이상$"], unit: 마리, survey: 가축동향조사}
-  - id: naver_market
-    name: 네이버 증권 시세
-    org: 네이버 증권
-    adapter: naver_market
-    url: https://m.stock.naver.com/
-    home_url: https://m.stock.naver.com/
-    license: quote
+  - id: wb_cmo
+    name: 세계은행 원자재 가격(Pink Sheet)
+    org: 세계은행
+    adapter: wb_cmo
+    url: https://www.worldbank.org/en/research/commodity-markets
+    home_url: https://www.worldbank.org/en/research/commodity-markets
+    license: cc_by
     category: market
-    label: 증시
-    kr_stocks:
-      - {name: NH농우바이오, code: "054050", group: 종자}
-      - {name: 아시아종묘, code: "154030", group: 종자}
-      - {name: 조비, code: "001550", group: 비료}
-      - {name: 남해화학, code: "025860", group: 비료}
-      - {name: 효성오앤비, code: "097870", group: 비료}
-      - {name: 누보, code: "332290", group: 비료}
-      - {name: 경농, code: "002100", group: 작물보호}
-      - {name: SB성보, code: "003080", group: 작물보호}
-      - {name: 동방아그로, code: "007590", group: 작물보호}
-      - {name: 대동, code: "000490", group: 농기계}
-      - {name: TYM, code: "002900", group: 농기계}
-      - {name: 대동기어, code: "008830", group: 농기계}
-      - {name: 그린플러스, code: "186230", group: 스마트팜}
-      - {name: 팜스코, code: "036580", group: 사료}
-      - {name: 이지바이오, code: "353810", group: 사료}
-      - {name: 한일사료, code: "005860", group: 사료}
-      - {name: 우성, code: "006980", group: 사료}
-      - {name: 대한제당, code: "001790", group: 사료}
-      - {name: 고려산업, code: "002140", group: 사료}
-      - {name: 팜스토리, code: "027710", group: 사료}
-      - {name: 하림, code: "136480", group: 축산}
-      - {name: 하림지주, code: "003380", group: 축산}
-      - {name: 선진, code: "136490", group: 축산}
-      - {name: 마니커, code: "027740", group: 축산}
-      - {name: 정다운, code: "208140", group: 축산}
-      - {name: 체리부로, code: "066360", group: 축산}
-      - {name: 우리손에프앤지, code: "073560", group: 축산}
-      - {name: 이글벳, code: "044960", group: 동물약품}
-      - {name: 대성미생물, code: "036480", group: 동물약품}
-      - {name: CJ제일제당, code: "097950", group: 식품·곡물}
-      - {name: 대상, code: "001680", group: 식품·곡물}
-      - {name: 사조동아원, code: "008040", group: 식품·곡물}
-      - {name: 대한제분, code: "001130", group: 식품·곡물}
-      - {name: 삼양사, code: "145990", group: 식품·곡물}
-      - {name: 풀무원, code: "017810", group: 식품·곡물}
-    world_stocks:
-      - {name: 디어(존디어), code: DE, group: 농기계}
-      - {name: 애그코, code: AGCO.K, group: 농기계}
-      - {name: CNH 인더스트리얼, code: CNH, group: 농기계}
-      - {name: 구보다, code: 6326.T, group: 농기계, cur: JPY}
-      - {name: 린지(관개), code: LNN, group: 농기계}
-      - {name: 타이탄 머시너리, code: TITN.O, group: 농기계}
-      - {name: 뉴트리엔, code: NTR, group: 비료}
-      - {name: 모자이크, code: MOS, group: 비료}
-      - {name: CF 인더스트리스, code: CF, group: 비료}
-      - {name: ICL, code: ICL, group: 비료}
-      - {name: SQM, code: SQM, group: 비료}
-      - {name: 인트레피드 포타시, code: IPI, group: 비료}
-      - {name: 코르테바, code: CTVA.K, group: 종자·작물보호}
-      - {name: FMC, code: FMC, group: 종자·작물보호}
-      - {name: 아메리칸 뱅가드, code: AVD, group: 종자·작물보호}
-      - {name: 바이오케레스, code: BIOX.O, group: 종자·작물보호}
-      - {name: 스코츠 미러클그로, code: SMG, group: 종자·작물보호}
-      - {name: ADM, code: ADM, group: 곡물·식품}
-      - {name: 번지, code: BG, group: 곡물·식품}
-      - {name: 앤더슨스, code: ANDE.O, group: 곡물·식품}
-      - {name: 달링 인그리디언츠, code: DAR, group: 곡물·식품}
-      - {name: 타이슨 푸드, code: TSN, group: 축산·식품}
-      - {name: 호멜 푸즈, code: HRL, group: 축산·식품}
-      - {name: 필그림스 프라이드, code: PPC.O, group: 축산·식품}
-      - {name: 칼 메인 푸즈, code: CALM.O, group: 축산·식품}
-      - {name: 조에티스, code: ZTS, group: 동물약품}
-      - {name: 니오젠, code: NEOG.O, group: 동물약품}
-      - {name: 알리코, code: ALCO.O, group: 농장·유통}
-      - {name: 리모네이라, code: LMNR.O, group: 농장·유통}
-      - {name: 트랙터 서플라이, code: TSCO.O, group: 농장·유통}
-    kr_etfs:
-      - {name: KODEX 3대농산물선물(H), code: "271060", group: 국내}
-      - {name: TIGER 농산물선물Enhanced(H), code: "137610", group: 국내}
-      - {name: KODEX 콩선물(H), code: "138920", group: 국내}
-    world_etfs:
-      - {name: 인베스코 농산물(DBA), code: DBA, group: 해외}
-      - {name: 반에크 농업기업(MOO), code: MOO, group: 해외}
-      - {name: 아이셰어즈 농업생산자(VEGI), code: VEGI.K, group: 해외}
-      - {name: 튜크리움 옥수수(CORN), code: CORN.K, group: 해외}
-      - {name: 튜크리움 밀(WEAT), code: WEAT.K, group: 해외}
-      - {name: 튜크리움 대두(SOYB), code: SOYB.K, group: 해외}
-      - {name: 튜크리움 농산물(TAGS), code: TAGS.K, group: 해외}
-      - {name: 글로벌X 농업기술(KROP), code: KROP.O, group: 해외}
+    label: 국제
+    # wb: 세계은행 엑셀 'Monthly Prices' 열 이름(공백·별표는 무시하고 맞춤). 순서대로 화면에 나온다 — 첫 품목이 홈 카드
     commodities:
-      - {name: 옥수수, code: Ccv1, unit: USc/BSH, group: 곡물}
-      - {name: 밀, code: Wcv1, unit: USc/BSH, group: 곡물}
-      - {name: 대두, code: Scv1, unit: USc/BSH, group: 곡물}
-      - {name: 쌀(현미), code: RRcv1, unit: USD/CWT, group: 곡물}
-      - {name: 대두박, code: SMcv1, unit: USD/TONS, group: 곡물}
-      - {name: 대두유, code: BOcv1, unit: USc/LBS, group: 곡물}
-      - {name: 설탕, code: SBcv1, unit: USc/LBS, group: 기호·섬유}
-      - {name: 커피, code: KCcv1, unit: USc/LBS, group: 기호·섬유}
-      - {name: 코코아, code: CCcv1, unit: USD/TONNE, group: 기호·섬유}
-      - {name: 면화, code: CTcv1, unit: USc/LBS, group: 기호·섬유}
-      - {name: 오렌지주스, code: OJcv1, unit: USc/LBS, group: 기호·섬유}
-      - {name: 생우, code: LCcv1, unit: USc/LBS, group: 축산}
-      - {name: 비육우, code: FCcv1, unit: USc/LBS, group: 축산}
-      - {name: 돈육, code: LHcv1, unit: USc/LBS, group: 축산}
+      - {name: 옥수수, code: wb_maize, wb: "Maize", group: 곡물}
+      - {name: 밀(미국산), code: wb_wheat, wb: "Wheat, US HRW", group: 곡물}
+      - {name: 쌀(태국 5%), code: wb_rice, wb: "Rice, Thai 5%", group: 곡물}
+      - {name: 대두, code: wb_soy, wb: "Soybeans", group: 유지·사료}
+      - {name: 대두박, code: wb_soymeal, wb: "Soybean meal", group: 유지·사료}
+      - {name: 대두유, code: wb_soyoil, wb: "Soybean oil", group: 유지·사료}
+      - {name: 팜유, code: wb_palm, wb: "Palm oil", group: 유지·사료}
+      - {name: 설탕, code: wb_sugar, wb: "Sugar, world", group: 기호·섬유}
+      - {name: 커피(아라비카), code: wb_coffee, wb: "Coffee, Arabica", group: 기호·섬유}
+      - {name: 코코아, code: wb_cocoa, wb: "Cocoa", group: 기호·섬유}
+      - {name: 면화, code: wb_cotton, wb: "Cotton, A Index", group: 기호·섬유}
+      - {name: 오렌지, code: wb_orange, wb: "Orange", group: 기호·섬유}
+      - {name: 소고기, code: wb_beef, wb: "Beef", group: 축산}
+      - {name: 닭고기, code: wb_chicken, wb: "Chicken", group: 축산}
+      - {name: 요소, code: wb_urea, wb: "Urea", group: 비료}
+      - {name: DAP(인산암모늄), code: wb_dap, wb: "DAP", group: 비료}
+      - {name: 염화칼륨, code: wb_potash, wb: "Potassium chloride", group: 비료}
+      - {name: 중과석(TSP), code: wb_tsp, wb: "TSP", group: 비료}
+  - id: ecb_fx
+    name: 유럽중앙은행 기준환율
+    org: 유럽중앙은행(ECB)
+    adapter: ecb_fx
+    url: https://data.ecb.europa.eu/data/datasets/EXR
+    home_url: https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html
+    license: cite
+    category: market
+    label: 환율

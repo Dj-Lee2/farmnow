@@ -17,13 +17,13 @@
 {% set cm_up = cm|selectattr('pct', 'gt', 0)|list|length %}
 <div class="wrap home"><h1 class="sr-only">팜나우 — 오늘의 농업 시세·소식·통계</h1>
  {% set fx = stocks.usdkrw if stocks else none %}
- {% set corn = (cm|selectattr('code', 'equalto', 'Ccv1')|first) if cm else none %}
+ {% set corn = (cm|selectattr('code', 'equalto', 'wb_maize')|first) if cm else none %}
  <div class="kpis dash">
   {% for r in tickers.fixed[:2] %}{% set m = ((r.price - r.month_ago) / r.month_ago * 100) if r.month_ago else none %}
   {{ kcard(r.disp ~ ' ' ~ r.cls, 'market.html?pick=' ~ r.key, r.price|won, '원/' ~ r.unit, r.pct, ('1개월 ' ~ m|pct if m is not none else '1개월 전 조사 없음') ~ ' · ' ~ ('1년 ' ~ ((r.price - r.year_ago) / r.year_ago * 100)|pct if r.year_ago else '1년 전 조사 없음'), r.day[5:]|replace('-', '.') ~ ' 조사', [r.year_ago, r.month_ago, r.prev, r.price], 'k' ~ loop.index, ['1년 전', '1개월 전', '전일', '당일'], '원') }}
   {% endfor %}
-  {% if corn %}{% set c0 = corn.spark[0] %}{{ kcard('국제 옥수수 선물', corn.slug or 'stocks.html#cm', corn|px, corn.unit, corn.pct, '10일 ' ~ (((corn.price - c0) / c0 * 100) if c0 else none)|pct, corn.day[5:]|replace('-', '.') ~ ' 종가', corn.spark, 'kc', corn.sdays, '') }}{% endif %}
-  {% if fx %}{% set f0 = fx.spark[0] %}{{ kcard('원/달러 환율', 'stocks.html', '{:,.1f}'.format(fx.price), '원', fx.pct, '10일 ' ~ (((fx.price - f0) / f0 * 100) if f0 else none)|pct, fx.day[5:]|replace('-', '.') ~ ' 고시', fx.spark, 'kf', fx.sdays, '원') }}{% endif %}
+  {% if corn %}{% set c0 = corn.spark[0] %}{{ kcard('국제 옥수수', corn.slug or 'stocks.html#cm', corn|px, corn.unit, corn.pct, '1년 ' ~ corn.r1y|pct, corn.day[2:]|replace('-', '.') ~ ' 월평균', corn.spark, 'kc', corn.sdays, '') }}{% endif %}
+  {% if fx %}{% set f0 = fx.spark[0] %}{{ kcard('원/달러 환율', 'stocks.html', '{:,.1f}'.format(fx.price), '원', fx.pct, '10일 ' ~ (((fx.price - f0) / f0 * 100) if f0 else none)|pct, fx.day[5:]|replace('-', '.') ~ ' ECB 기준', fx.spark, 'kf', fx.sdays, '원') }}{% endif %}
  </div>
 
  <div class="row2">
@@ -141,10 +141,10 @@
   </section>
 
   <section class="card{{ ' stale' if stocks and stocks.stale }}">
-   <div class="sec"><h2>국제 농산물</h2><small>전일 대비</small><a class="go" href="stocks.html#cm">전체 →</a></div>
+   <div class="sec"><h2>국제 곡물·사료·비료</h2><small>전월 대비 · 세계은행 월평균</small><a class="go" href="stocks.html#cm">전체 →</a></div>
    {% if cm %}{% set am = [cm|map(attribute='pct')|map('abs')|max, 0.5]|max %}{% set mx = NICE|select('ge', am)|first or 100 %}
    <table class="mvt cmt"><tbody>
-   {% for r in cm|sort(attribute='pct', reverse=true) %}<tr><td class="nm" title="{{ r|px }} {{ r.unit }}"><b>{{ r.name }}</b> <small>{{ r|px }}</small></td><td class="hb">{{ dv(r.pct, mx) }}</td><td class="n {{ 'up' if r.pct>0 else 'down' if r.pct<0 else '' }}">{{ r.pct|pct }}</td></tr>{% endfor %}
+   {% for r in cm|selectattr('group', 'in', ['곡물', '유지·사료', '비료'])|sort(attribute='pct', reverse=true) %}<tr><td class="nm" title="{{ r|px }} {{ r.unit }}"><b>{{ r.name }}</b> <small>{{ r|px }}</small></td><td class="hb">{{ dv(r.pct, mx) }}</td><td class="n {{ 'up' if r.pct>0 else 'down' if r.pct<0 else '' }}">{{ r.pct|pct }}</td></tr>{% endfor %}
    <tr class="ax"><td></td><td class="hb">{{ dax(mx) }}</td><td></td></tr>
    </tbody></table>
    {% else %}<p class="st">시세 미수집</p>{% endif %}
@@ -163,12 +163,6 @@
   </section>
 
   <aside class="side">
-   {% if stocks %}<div class="card{{ ' stale' if stocks.stale }}">
-    <div class="sec"><h2>농업 관련주·ETF</h2><a class="go" href="stocks.html#kr">전체 →</a></div>
-    <table class="stk"><tbody>
-    {% for r in (stocks.movers[:5] + (S.kr_etfs or [])[:1] + (S.world_etfs or [])[:1]) %}<tr><td class="nm"><b class="sn">{{ r.name }}</b> <small>{{ '원' if r.cur == 'KRW' else '달러' }}</small></td><td class="sp">{{ spark(r) }}</td><td class="n">{{ r|px }}</td><td class="n {{ 'up' if r.pct>0 else 'down' if r.pct<0 else '' }}">{{ r.pct|pct }}</td></tr>{% endfor %}
-    </tbody></table>
-   </div>{% endif %}
    {% if latest_by_board %}<div class="card">
     <div class="sec"><h2>기관 발표</h2><a class="go" href="news.html?type=release">전체 →</a></div>
     <div class="org-l">{% for it in latest_by_board %}<a href="n-{{ it.id }}.html"><span class="org">{{ it.source_name }}</span><div class="h">{{ it.headline }}</div><span class="d">{{ it|ftime }}</span></a>{% endfor %}</div>

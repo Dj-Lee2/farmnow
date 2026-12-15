@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}국제·증시 — {{ site.name }}{% endblock %}
+{% block title %}국제 시세 — {{ site.name }}{% endblock %}
 {% macro tbl(rows, first, show_group=true, show_code=true, tabs_id='', show_per=true) %}
  {% if tabs_id %}<div class="ptab" id="{{ tabs_id }}"><button type="button" class="on" onclick="setG('{{ tabs_id }}','all',this)">전체 <i>{{ rows|length }}</i></button>{% for g in rows|map(attribute='group')|unique %}<button type="button" onclick="setG('{{ tabs_id }}','{{ g }}',this)">{{ g }}</button>{% endfor %}</div>{% endif %}
  {% set cm = rows and rows[0].sec == 'commodities' %}
- <div class="scroll-x"><table class="stk mk"{% if tabs_id %} data-tabs="{{ tabs_id }}"{% endif %}><thead><tr><th>{{ first }}</th>{% if show_group %}<th class="hs">분류</th>{% endif %}<th class="n">현재가</th><th class="n hs">전일 대비</th><th class="n">등락률</th>
- {% if cm %}<th class="n hm">1개월</th><th class="n hm">1년</th>{% else %}<th class="n hm">거래량</th><th class="n hm">시가총액</th>{% if show_per %}<th class="n hm">PER</th>{% endif %}{% endif %}<th class="hm">52주 범위</th><th class="sp">최근 10일</th></tr></thead><tbody>
+ <div class="scroll-x"><table class="stk mk"{% if tabs_id %} data-tabs="{{ tabs_id }}"{% endif %}><thead><tr><th>{{ first }}</th>{% if show_group %}<th class="hs">분류</th>{% endif %}<th class="n">{{ '월평균' if cm else '현재가' }}</th><th class="n hs">{{ '전월 대비' if cm else '전일 대비' }}</th><th class="n">등락률</th>
+ {% if cm %}<th class="n hm">3개월</th><th class="n hm">1년</th>{% else %}<th class="n hm">거래량</th><th class="n hm">시가총액</th>{% if show_per %}<th class="n hm">PER</th>{% endif %}{% endif %}<th class="hm">{{ '12개월 범위' if cm else '52주 범위' }}</th><th class="sp">{{ '최근 12개월' if cm else '최근 10일' }}</th></tr></thead><tbody>
  {% for r in rows %}{% include "_stockrow.html" %}{% endfor %}
  </tbody></table></div>
 {% endmacro %}
@@ -13,34 +13,30 @@
  <span class="ud" aria-hidden="true"><i class="u1" style="flex:{{ up }}"></i><i class="u0" style="flex:{{ rows|length - up - dn }}"></i><i class="d1" style="flex:{{ dn }}"></i></span></a>{% endmacro %}
 {% block content %}
 {% set S = stocks.sections if stocks else {} %}
+{% set cm = S.commodities or [] %}
 <div class="wrap page">
- <div class="page-hd"><h1>국제·증시</h1><small>{% if stocks %}{{ stocks.day[5:]|replace('-', '.') }} 기준{{ ' · 갱신 실패' if stocks.stale }}{% else %}시세 미수집{% endif %}</small></div>
+ <div class="page-hd"><h1>국제 시세</h1><small>{% if stocks %}{% if stocks.cm_month %}원자재 {{ stocks.cm_month[2:]|replace('-', '.') }} 월평균{{ ' · 갱신 실패' if stocks.stale }}{% endif %}{% if stocks.usdkrw %} · 환율 {{ stocks.usdkrw.day[5:]|replace('-', '.') }}{% endif %}{% else %}시세 미수집{% endif %}</small></div>
  {% if stocks %}
  <div class="mksum">
-  {{ summ('국제 농산물', S.commodities or [], 'cm') }}
-  {{ summ('국내 농업 관련주', S.kr_stocks or [], 'kr') }}
-  {{ summ('해외 농업 관련주', S.world_stocks or [], 'wd') }}
-  {% if stocks.usdkrw %}{% set fx = stocks.usdkrw %}<div class="mks"><span class="k">원/달러 환율</span><b>{{ '{:,.1f}'.format(fx.price) }}<small>원</small></b><span class="d"><em class="{{ 'up' if fx.pct>0 else 'down' if fx.pct<0 else '' }}">{{ fx|chg }} {{ fx.pct|pct }}</em> · {{ fx.day[5:]|replace('-', '.') }}</span>{{ fx.spark|mini('fx', '#d23a32' if fx.pct > 0 else '#2458d6', fx.sdays, '원') }}</div>{% endif %}
+  {% if cm %}{{ summ('국제 원자재 · 전월 대비', cm, 'cm') }}{% endif %}
+  {% for g in ['곡물', '비료'] %}{% set rs = cm|selectattr('group','equalto',g)|list %}{% if rs %}{{ summ(g ~ ' · 전월 대비', rs, 'cm') }}{% endif %}{% endfor %}
+  {% if stocks.usdkrw %}{% set fx = stocks.usdkrw %}<div class="mks"><span class="k">원/달러 환율</span><b>{{ '{:,.1f}'.format(fx.price) }}<small>원</small></b><span class="d"><em class="{{ 'up' if fx.chg>0 else 'down' if fx.chg<0 else '' }}">{{ '▲' if fx.chg>0 else '▼' if fx.chg<0 else '' }}{{ '{:,.2f}'.format(fx.chg|abs) }} {{ fx.pct|pct }}</em> · {{ fx.day[5:]|replace('-', '.') }}{{ ' · 갱신 실패' if stocks.fx_stale }}</span>{{ fx.spark|mini('fx', '#d23a32' if fx.pct > 0 else '#2458d6', fx.sdays, '원') }}</div>{% endif %}
  </div>
- <div class="tabs" id="mtab"><button type="button" class="on" data-s="cm">국제 농산물</button><button type="button" data-s="kr">국내 주식</button><button type="button" data-s="wd">해외 주식</button><button type="button" data-s="etf">ETF</button></div>
  <div class="two">
   <section>
-   <div data-sec="cm"><div class="sec"><h2>국제 농산물 선물</h2></div>{{ tbl(S.commodities or [], '품목', true, false, 'g_cm') }}</div>
-   <div data-sec="kr"><div class="sec"><h2>국내 농업 관련주</h2><small>원</small></div>{{ tbl(S.kr_stocks or [], '종목', true, true, 'g_kr') }}</div>
-   <div data-sec="wd"><div class="sec"><h2>해외 농업 관련주</h2><small>달러 · 구보다는 엔</small></div>{{ tbl(S.world_stocks or [], '종목', true, true, 'g_wd') }}</div>
-   <div data-sec="etf"><div class="sec"><h2>국내 ETF</h2><small>원</small></div>{{ tbl(S.kr_etfs or [], '종목', false, true, '', false) }}
-    <div class="sec" style="margin-top:22px"><h2>해외 ETF</h2><small>달러</small></div>{{ tbl(S.world_etfs or [], '종목', false, true, '', false) }}</div>
+   <div id="cm"><div class="sec"><h2>국제 원자재 가격</h2><small>세계은행 월평균 · 달러</small></div>{{ tbl(cm, '품목', true, false, 'g_cm') }}</div>
+   <p class="st mk-src">원자재: 세계은행 Commodity Price Data(Pink Sheet) 월평균, CC BY 4.0. 하루 시세가 아니라 한 달 평균이라 매달 초에 바뀝니다.<br>
+   환율: 유럽중앙은행(ECB) 유로 기준환율로 팜나우가 계산한 값(원/유로 ÷ 달러/유로)이며, 은행 고시 환율과 조금 다를 수 있습니다.</p>
   </section>
   <aside>
-   {% set all = (S.kr_stocks or []) + (S.world_stocks or []) %}
-   <div class="card"><div class="sec"><h2>상승 상위</h2></div>
-    {% for r in (all|sort(attribute='pct', reverse=true))[:6] %}<a class="row" href="./{{ r.slug }}"><span>{{ r.name }} <small>{{ r.group }}</small></span><b class="{{ 'up' if r.pct>0 else '' }}">{{ r.pct|pct }}</b></a>{% endfor %}
+   <div class="card"><div class="sec"><h2>전월보다 오른 품목</h2></div>
+    {% for r in (cm|selectattr('pct', 'gt', 0)|sort(attribute='pct', reverse=true))[:6] %}<a class="row" href="./{{ r.slug }}"><span>{{ r.name }} <small>{{ r.group }}</small></span><b class="up">{{ r.pct|pct }}</b></a>{% else %}<p class="st">없음</p>{% endfor %}
    </div>
-   <div class="card"><div class="sec"><h2>하락 상위</h2></div>
-    {% for r in (all|sort(attribute='pct'))[:6] %}<a class="row" href="./{{ r.slug }}"><span>{{ r.name }} <small>{{ r.group }}</small></span><b class="{{ 'down' if r.pct<0 else '' }}">{{ r.pct|pct }}</b></a>{% endfor %}
+   <div class="card"><div class="sec"><h2>전월보다 내린 품목</h2></div>
+    {% for r in (cm|selectattr('pct', 'lt', 0)|sort(attribute='pct'))[:6] %}<a class="row" href="./{{ r.slug }}"><span>{{ r.name }} <small>{{ r.group }}</small></span><b class="down">{{ r.pct|pct }}</b></a>{% else %}<p class="st">없음</p>{% endfor %}
    </div>
-   <div class="card"><div class="sec"><h2>분류별 평균</h2><small>국내·해외 주식</small></div>
-    {% for g in all|map(attribute='group')|unique %}{% set rs = all|selectattr('group','equalto',g)|list %}{% set avg = (rs|sum(attribute='pct')) / (rs|length) %}<div class="row"><span>{{ g }} <small>{{ rs|length }}종목</small></span><b class="{{ 'up' if avg>0 else 'down' if avg<0 else '' }}">{{ avg|pct }}</b></div>{% endfor %}
+   <div class="card"><div class="sec"><h2>분류별 1년 전 대비</h2><small>평균</small></div>
+    {% for g in cm|map(attribute='group')|unique %}{% set rs = cm|selectattr('group','equalto',g)|rejectattr('r1y','none')|list %}{% if rs %}{% set avg = (rs|sum(attribute='r1y')) / (rs|length) %}<div class="row"><span>{{ g }} <small>{{ rs|length }}품목</small></span><b class="{{ 'up' if avg>0 else 'down' if avg<0 else '' }}">{{ avg|pct }}</b></div>{% endif %}{% endfor %}
    </div>
   </aside>
  </div>
@@ -49,8 +45,5 @@
 {% endblock %}
 {% block scripts %}
 function setG(t,g,btn){document.querySelectorAll('#'+t+' button').forEach(function(b){b.classList.toggle('on',b===btn)});document.querySelectorAll('table[data-tabs="'+t+'"] tbody tr').forEach(function(tr){tr.style.display=(g==='all'||tr.dataset.g===g)?'':'none'});}
-(function(){var bs=document.querySelectorAll('#mtab button');if(!bs.length)return;
- function show(s){bs.forEach(function(b){b.classList.toggle('on',b.dataset.s===s)});document.querySelectorAll('[data-sec]').forEach(function(d){d.hidden=d.dataset.sec!==s});if(history.replaceState)history.replaceState(null,'','stocks.html#'+s)}
- bs.forEach(function(b){b.onclick=function(){show(b.dataset.s)}});function fromHash(){var h=location.hash.slice(1);show(['cm','kr','wd','etf'].indexOf(h)>=0?h:'cm')}fromHash();window.addEventListener('hashchange',fromHash)})();
 document.querySelectorAll('tr.go-row').forEach(function(tr){tr.addEventListener('click',function(e){if(e.target.closest('a'))return;location.href=tr.dataset.href})});
 {% endblock %}

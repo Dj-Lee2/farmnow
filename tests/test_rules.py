@@ -1,5 +1,4 @@
 import json
-import json
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -312,74 +311,75 @@ def test_hangul_only_strips_hanja():
     assert hangul_only("韓牛 수급") == " 수급"
 
 
-def test_naver_market_collect_signs_and_sections(monkeypatch):
-    from farmnow.collectors import naver_market as nm
-    monkeypatch.setattr(nm, "PAUSE", 0)
+def _xlsx(rows):
+    """세계은행 엑셀 모양의 작은 xlsx(공유 문자열 없이 inlineStr)."""
+    import io, zipfile
+    def cell(ref, v):
+        if isinstance(v, (int, float)):
+            return f'<c r="{ref}"><v>{v}</v></c>'
+        return f'<c r="{ref}" t="inlineStr"><is><t>{v}</t></is></c>'
+    cols = "ABCDEFGH"
+    data = "".join(f'<row r="{i + 1}">' + "".join(cell(f"{cols[k]}{i + 1}", v) for k, v in enumerate(r) if v is not None) + "</row>"
+                   for i, r in enumerate(rows))
+    m = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("xl/workbook.xml", f'<workbook xmlns="{m}" xmlns:r="{rel}"><sheets><sheet name="Monthly Prices" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
+        z.writestr("xl/worksheets/sheet1.xml", f'<worksheet xmlns="{m}"><sheetData>{data}</sheetData></worksheet>')
+    return b.getvalue()
 
+
+def test_world_bank_monthly_parse_and_rows(monkeypatch, tmp_path):
+    from farmnow.collectors import open_market as om
+    rows = [["World Bank"], [None, "Maize", "Beef **", "Urea "], [None, "($/mt)", "($/kg)", "($/mt)"]]
+    for k in range(14):
+        y, mth = 2025 + (k + 10) // 12, (k + 10) % 12 + 1
+        rows.append([f"{y}M{mth:02d}", 200.0 + k, 6.0, "…" if k == 13 else 400.0])
+    got = om.parse_cmo(_xlsx(rows), [{"code": "wb_maize", "wb": "Maize"}, {"code": "wb_beef", "wb": "Beef"},
+                                    {"code": "wb_urea", "wb": "Urea"}, {"code": "x", "wb": "Nothing"}])
+    assert set(got) == {"wb_maize", "wb_beef", "wb_urea"}
+    assert got["wb_maize"]["unit"] == "달러/톤" and got["wb_beef"]["unit"] == "달러/kg"
+    assert got["wb_maize"]["hist"][-1] == {"d": "2026-12-01", "c": 213.0} and len(got["wb_urea"]["hist"]) == 13   # '…'은 빈 값
+    r = om.commodity_row({"code": "wb_maize", "name": "옥수수", "group": "곡물"}, "달러/톤", got["wb_maize"]["hist"])
+    assert r["price"] == 213.0 and r["chg"] == 1.0 and r["pct"] == round(1 / 212 * 100, 2) and r["day"] == "2026-12"
+    assert r["r1y"] == round((213 - 201) / 201 * 100, 2) and len(r["spark"]) == 12 and r["sdays"][-1] == "26.12"
+
+
+def test_ecb_cross_rate_and_merge_keeps_only_open_source(monkeypatch):
+    from farmnow.collectors import open_market as om
+    j = {"structure": {"dimensions": {"series": [{"values": [{"id": "D"}]}, {"values": [{"id": "KRW"}, {"id": "USD"}]}],
+                                      "observation": [{"values": [{"id": "2026-12-11"}, {"id": "2026-12-14"}]}]}},
+         "dataSets": [{"series": {"0:0:0:0:0": {"observations": {"0": [1434.0], "1": [1440.0]}},
+                                  "0:1:0:0:0": {"observations": {"0": [1.08], "1": [1.0]}}}}]}
     class R:
-        def __init__(self, j, code=200): self._j, self.status_code = j, code
-        def json(self): return self._j
-    kr = [{"localTradedAt": "2026-09-30", "closePrice": "6,080", "compareToPreviousClosePrice": "20", "compareToPreviousPrice": {"name": "FALLING"}, "fluctuationsRatio": "-0.33", "accumulatedTradingVolume": "1000"},
-          {"localTradedAt": "2026-09-29", "closePrice": "6,100", "compareToPreviousClosePrice": "0", "fluctuationsRatio": "0"}]
-    wd = [{"localTradedAt": "2026-09-29T16:00:00-04:00", "closePrice": "680.50", "compareToPreviousClosePrice": "-9.09", "fluctuationsRatio": "-1.32"}]
-    cm = {"result": [{"localTradedAt": "2026-09-29T16:00:00-05:00", "closePrice": "522.00", "fluctuations": "-1.00", "fluctuationsType": {"name": "FALLING"}, "fluctuationsRatio": "-0.19"}]}
-    fx = {"result": [{"localTradedAt": "2026-09-30", "closePrice": "1,354.70", "fluctuations": "1.20", "fluctuationsType": {"name": "RISING"}, "fluctuationsRatio": "0.09"}]}
-    def fake(url, params=None, headers=None, timeout=None):
-        if "marketIndex/prices" in url: return R(fx if params.get("category") == "exchange" else cm)
-        if "api.stock.naver.com" in url: return R(wd) if "/DE/" in url else R({"code": "StockConflict"}, 409)
-        return R(kr)
-    monkeypatch.setattr(nm.requests, "get", fake)
-    src = {"kr_stocks": [{"name": "남해화학", "code": "025860", "group": "비료"}],
-           "world_stocks": [{"name": "디어", "code": "DE", "group": "농기계"}, {"name": "없음", "code": "ZZZ", "group": "농기계"}],
-           "commodities": [{"name": "옥수수", "code": "Ccv1", "unit": "USc/BSH", "group": "곡물"}]}
-    items, d = nm.collect(src)
-    k, w, c = d["sections"]["kr_stocks"][0], d["sections"]["world_stocks"][0], d["sections"]["commodities"][0]
-    assert items == [] and k["chg"] == -20.0 and k["spark"] == [6100.0, 6080.0] and k["cur"] == "KRW"
-    assert (w["price"], w["chg"], w["day"], w["cur"]) == (680.5, -9.09, "2026-09-29", "USD")
-    assert (c["chg"], c["unit"]) == (-1.0, "센트/부셸") and d["usdkrw"]["price"] == 1354.7
-    assert len(d["missing"]) == 1 and d["day"] == "2026-09-30"
+        status_code = 200
+        def json(self):
+            return j
+    monkeypatch.setattr(om.requests, "get", lambda *a, **k: R())
+    old_naver = {"sections": {"kr_stocks": [{"code": "054050"}]}, "usdkrw": {"price": 1}}
+    _, out = om.collect({"adapter": "ecb_fx"}, NOW, old_naver)
+    fx = out["usdkrw"]
+    assert fx["price"] == 1440.0 and fx["day"] == "2026-12-14" and fx["chg"] == round(1440 - 1434 / 1.08, 2)
+    assert out["src"] == "open" and out["sections"] == {}          # 예전 네이버 자료는 이어 쓰지 않는다
+    _, again = om.collect({"adapter": "ecb_fx"}, NOW, {"src": "open", "sections": {"commodities": [{"code": "wb_maize"}]}})
+    assert again["sections"]["commodities"][0]["code"] == "wb_maize"
 
 
-
-def test_market_detail_parse_and_enrich(monkeypatch, tmp_path):
-    from farmnow.collectors import naver_market as nm
+def test_enrich_market_monthly_uses_month_returns(tmp_path, monkeypatch):
     from farmnow import build
-    monkeypatch.setattr(nm, "PAUSE", 0)
-
-    class R:
-        def __init__(self, j): self._j, self.status_code = j, 200
-        def json(self): return self._j
-    kr_int = {"totalInfos": [{"key": "시총", "value": "1,189억"}, {"key": "PER", "value": "9.17배"}, {"key": "52주 최고", "value": "8,980"},
-                             {"key": "52주 최저", "value": "6,400"}, {"key": "EPS", "value": "N/A"}],
-              "dealTrendInfos": [{"bizdate": "20260930", "closePrice": "7,420", "compareToPreviousClosePrice": "370",
-                                  "compareToPreviousPrice": {"name": "RISING"}, "foreignerPureBuyQuant": "+19,699"}]}
-    chart = [{"localDate": "20250930", "closePrice": 8800.0, "accumulatedTradingVolume": 100},
-             {"localDate": "20260929", "closePrice": 7050.0, "accumulatedTradingVolume": 90}]
-    news = [{"items": [{"titleFull": "종자사업 통합", "officeName": "뉴시스", "datetime": "202609301402", "mobileNewsUrl": "https://n.news.naver.com/x"}]}]
-    cm_rows = [{"localTradedAt": "2026-09-29T16:00:00-05:00", "closePrice": "522.00"}, {"localTradedAt": "2026-08-29T16:00:00-05:00", "closePrice": "537.00"}]
-    def fake(url, params=None, headers=None, timeout=None):
-        if "integration" in url: return R(kr_int)
-        if "/chart/domestic/" in url: return R(chart)
-        if "/news/stock/" in url: return R(news)
-        if "productDetail" in url: return R({"result": {"stockExchangeType": {"nameKor": "시카고상품거래소"}, "month": "26.12.", "unit": "USc/BSH"}})
-        if "marketIndex/prices" in url: return R({"result": cm_rows})
-        raise AssertionError(url)
-    monkeypatch.setattr(nm.requests, "get", fake)
-    now = datetime(2026, 9, 30, 18, 0, tzinfo=NOW.tzinfo)
-    d = nm.fetch_detail("kr_stocks", {"code": "054050", "name": "NH농우바이오", "group": "종자"}, now)
-    assert [i["k"] for i in d["infos"]] == ["시총", "PER", "52주 최고", "52주 최저"]   # N/A는 뺀다
-    assert d["hist"][0] == {"d": "2025-09-30", "c": 8800.0, "o": None, "h": None, "l": None, "v": 100}
-    assert d["trend"][0]["d"] == "09.30" and d["news"][0]["dt"] == "09.30"
-    c = nm.fetch_detail("commodities", {"code": "Ccv1", "name": "옥수수", "group": "곡물"}, now)
-    assert c["unit"] == "센트/부셸" and [h["d"] for h in c["hist"]] == ["2026-08-29", "2026-09-29"]
-
-    mdir = tmp_path / "market"; mdir.mkdir()
-    (mdir / "054050.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     monkeypatch.setattr(build, "DATA", tmp_path)
-    st = build.enrich_market({"sections": {"kr_stocks": [{"code": "054050", "name": "NH농우바이오", "group": "종자", "cur": "KRW", "price": 7420.0, "pct": 5.25, "chg": 370.0, "spark": [7050.0, 7420.0], "day": "2026-09-30"}]}}, now)
-    r = st["sections"]["kr_stocks"][0]
-    assert r["slug"] == "s-054050.html" and r["cap"] == "1,189억" and r["per"] == "9.17배"
-    assert (r["hi52"], r["lo52"], r["pos52"]) == (8980.0, 6400.0, 40) and r["r1y"] == round((7420 - 8800) / 8800 * 100, 2)
+    (tmp_path / "market").mkdir()
+    hist = [{"d": f"2026-{m:02d}-01", "c": 100.0 + m} for m in range(1, 13)]
+    (tmp_path / "market" / "wb_maize.json").write_text(json.dumps({"src": "wb", "hist": hist, "monthly": True, "market": "세계은행 월평균"}))
+    (tmp_path / "market" / "old.json").write_text(json.dumps({"hist": hist, "news": [{"t": "x"}]}))
+    st = build.enrich_market({"sections": {"commodities": [
+        {"code": "wb_maize", "name": "옥수수", "price": 112.0, "pct": 0.9, "r1m": 0.9, "r3m": 2.75, "r1y": None, "monthly": True, "cur": "USD", "unit": "달러/톤"},
+        {"code": "old", "name": "옛", "price": 1.0, "pct": 0, "cur": "USD"}]}}, NOW)
+    a, b = st["sections"]["commodities"]
+    assert a["hi52"] == 112.0 and a["lo52"] == 101.0 and a["r3m"] == 2.75 and a["slug"] == "s-wb_maize.html" and len(a["hist"]) == 12
+    assert b["hist"] == [] and b["news"] == []                                # 출처 표시 없는 옛 캐시는 쓰지 않음
 
 
 def test_noncommercial_license_title_and_link_only():

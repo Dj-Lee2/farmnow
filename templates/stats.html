@@ -12,6 +12,7 @@
  <div class="page-hd"><h1>{{ sg_title if only else '농업 통계' }}</h1><small>국가데이터처 KOSIS{% if kstat_at %} · {{ kstat_at }} 수집{% endif %}</small></div>
  {% set lens = 'topic' %}{% include "_stats_lens.html" %}
  {% if only %}<div class="sgp"><aside class="sgp-side"><!--SG-SIDE--></aside><div class="sgp-main">{% endif %}
+ {% if only == 'g-eco' %}<a class="si-price" href="./stats-eco.html"><strong>품목별 친환경 재배계획면적</strong><small>농관원 · 연도별·시군구별 보기 →</small></a>{% endif %}
  {% if K %}
 {% set hh = [] %}{% if K.farm_pop and K.farms %}{% for y in K.farms.years %}{% if y in K.farm_pop.years %}{% set _ = hh.append(K.farm_pop.vals[K.farm_pop.years.index(y)] / K.farms.vals[loop.index0]) %}{% endif %}{% endfor %}{% endif %}
 {% set tr = [] %}{% set tl = [] %}{% if K.sell_idx and K.buy_idx %}{% for p in K.sell_idx.years %}{% if p in K.buy_idx.years %}{% set b = K.buy_idx.vals[K.buy_idx.years.index(p)] %}{% if b %}{% set _ = tr.append(K.sell_idx.vals[loop.index0] / b * 100) %}{% set _ = tl.append(p|prd) %}{% endif %}{% endif %}{% endfor %}{% endif %}{% set trd = (tr[-1] - tr[-2]) if tr|length > 1 else none %}

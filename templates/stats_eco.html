@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}친환경 품목별 재배계획면적 — {{ site.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="./static/eco-plan.css">{% endblock %}
+{% block content %}
+<div class="wrap page sg">
+ <div class="sgp-crumb"><a href="./stats.html">통계</a> › <a href="./stats-g-eco.html">친환경·비료·농약</a></div>
+ <div class="page-hd"><h1>친환경 품목별 재배계획면적</h1><small>국립농산물품질관리원 · {{ eco.crops|length }}개 품목 항목</small></div>
+ {% set lens = 'eco' %}{% include "_stats_lens.html" %}
+ <div class="eco" id="eco">
+ <noscript>품목별 조회는 자바스크립트를 켜야 이용할 수 있습니다.</noscript>
+<p>인증 신청 때 제출한 생산계획 면적으로, 실제 인증 농지 면적과 다릅니다. 같은 땅에 두 작물을 차례로 심으면 작물마다 면적을 계산합니다.</p>
+<form autocomplete="off"><label>품목<select id="crop"></select></label><label>기준 연도<select id="year"></select></label><label>시도<select id="prov"></select></label><label>시군구<select id="dist"></select></label></form>
+<div id="problem" role="status"><span id="message">자료를 불러오는 중입니다.</span><button id="retry" hidden>다시 시도</button></div>
+<div id="result" hidden><section class="panel main" aria-live="polite"><div><h2 id="scope"></h2><div class="eco-total" id="total"></div><div id="delta"></div></div><div class="parts" id="parts"></div></section>
+<div class="cols"><section class="panel"><div class="heading"><h2>연도별 추이</h2><span>단위 ha</span></div><div id="trend"></div><p class="muted">— 는 해당 연도에 일치하는 자료가 없다는 뜻입니다.</p></section>
+<section class="panel" id="list"><div class="heading"><h2 id="rtitle"></h2><span>합계 기준 · ha</span></div><p id="hint" class="muted"></p><div id="rank"></div></section></div>
+<section class="note"><div class="heading"><a id="src" target="_blank" rel="noopener"></a><button id="download">품목 CSV 저장</button></div><p id="extra"></p><p id="more">‘콩’은 국립농산물품질관리원 연간 통계의 품목 분류입니다. 특정 날짜에 등록명이 ‘콩’인 행만 합산한 값과 다릅니다.</p><p>강원·전북은 명칭 변경 전후를 연결했습니다. 시군 미기재는 원자료에 시군명이 없는 경우입니다. 표시값은 반올림해 합계와 차이가 날 수 있습니다. 0.01 ha 미만의 양수는 &lt;0.01로 표시합니다.</p></section>
+ </div></div></div>
+<script type="application/json" id="eco-config">{{ eco|tojson }}</script>
+<script defer src="./static/eco-plan.js"></script>
+{% endblock %}

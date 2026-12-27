@@ -461,13 +461,26 @@ def stats_pages(env, ctx: dict) -> dict:
     # 지표 상세(한 쪽이 ?k=로 자료를 읽음)
     series_export(ctx["kstat"])
     (SITE / "stats-x.html").write_text(clean_urls(hangul_only(env.get_template("stats_x.html").render(page="stats.html", **ctx))), encoding="utf-8")
+    # 농관원 연간 품목 통계는 KOSIS 인증 농지 면적과 별도로 제공한다.
+    eco = json.loads((ROOT / "config" / "eco.json").read_text(encoding="utf-8"))
+    crops = eco["crops"]
+    (SITE / "stats-eco.html").write_text(clean_urls(hangul_only(
+        env.get_template("stats_eco.html").render(page="stats.html", eco=eco, **ctx)
+    )), encoding="utf-8")
+    # 통계 찾기의 결과에도 품목을 지정해 연결한다.
+    for name in crops:
+        cards.append([f"친환경 {name} 재배계획면적", len(heads), "eco"])
+        heads.append(["농관원", "유기·무농약 품목별 재배면적", f"stats-eco?crop={name}"])
     # 품목별·지역별 쪽
     titem = env.get_template("stats_item.html")
     rows = [r for r in (ctx.get("tickers") or {}).get("all") or [] if r.get("cls") == "소매"]
     for it in statviews.ITEMS:
         v = statviews.item_view(ctx["kstat"], it)
         price = next((r for r in rows if r["name"].startswith(it[4])), None)
-        (SITE / f"stats-i-{it[0]}.html").write_text(clean_urls(hangul_only(titem.render(page="stats.html", v=v, price=price, **ctx))), encoding="utf-8")
+        eco_name = "파" if it[0] == "greenonion" else it[1]
+        item_page = titem.render(page="stats.html", v=v, price=price,
+                                 eco_crop=eco_name if eco_name in crops else None, **ctx)
+        (SITE / f"stats-i-{it[0]}.html").write_text(clean_urls(hangul_only(item_page)), encoding="utf-8")
     (SITE / "stats-region.html").write_text(
         clean_urls(hangul_only(env.get_template("stats_region.html").render(page="stats.html", sv_region=statviews.region_view(ctx["kstat"]), **ctx))),
         encoding="utf-8")
